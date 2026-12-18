@@ -19,6 +19,14 @@ static_assert(sizeof(FileHash) == SHA256_DIGEST_SIZE);
 
 namespace fs = std::filesystem;
 
+// Parallel loaders copy and verify the same installation DLLs and patch inputs.
+// Permit concurrent readers while keeping writes and replacement exclusive.
+#ifdef MTA_DEV_MULTICLIENT
+static constexpr DWORD kReadSharing = FILE_SHARE_READ;
+#else
+static constexpr DWORD kReadSharing = 0;
+#endif
+
 struct HandleScopeDeleter
 {
     void operator()(HANDLE object) const noexcept { CloseHandle(object); }
@@ -70,7 +78,7 @@ bool GetFileContent(const fs::path& path, std::vector<unsigned char>& buffer, st
     HandleScope fileHandle{CreateFileW(
         /* FileName            */ path.wstring().c_str(),
         /* DesiredAccess       */ GENERIC_READ,
-        /* ShareMode           */ 0,
+        /* ShareMode           */ kReadSharing,
         /* SecurityAttributes  */ nullptr,
         /* CreationDisposition */ OPEN_EXISTING,
         /* FlagsAndAttributes  */ FILE_ATTRIBUTE_NORMAL,
@@ -319,7 +327,7 @@ bool AreFilesEqual(const fs::path& base, const fs::path& other, std::error_code&
     HandleScope baseHandle{CreateFileW(
         /* FileName            */ base.wstring().c_str(),
         /* DesiredAccess       */ GENERIC_READ,
-        /* ShareMode           */ 0,
+        /* ShareMode           */ kReadSharing,
         /* SecurityAttributes  */ nullptr,
         /* CreationDisposition */ OPEN_EXISTING,
         /* FlagsAndAttributes  */ FILE_ATTRIBUTE_NORMAL,
@@ -335,7 +343,7 @@ bool AreFilesEqual(const fs::path& base, const fs::path& other, std::error_code&
     HandleScope otherHandle{CreateFileW(
         /* FileName            */ other.wstring().c_str(),
         /* DesiredAccess       */ GENERIC_READ,
-        /* ShareMode           */ 0,
+        /* ShareMode           */ kReadSharing,
         /* SecurityAttributes  */ nullptr,
         /* CreationDisposition */ OPEN_EXISTING,
         /* FlagsAndAttributes  */ FILE_ATTRIBUTE_NORMAL,
@@ -409,7 +417,7 @@ bool GetFileHash(const fs::path& path, FileHash& hash, std::error_code& ec)
     HandleScope fileHandle{CreateFileW(
         /* FileName            */ path.wstring().c_str(),
         /* DesiredAccess       */ GENERIC_READ,
-        /* ShareMode           */ 0,
+        /* ShareMode           */ kReadSharing,
         /* SecurityAttributes  */ nullptr,
         /* CreationDisposition */ OPEN_EXISTING,
         /* FlagsAndAttributes  */ FILE_ATTRIBUTE_NORMAL,

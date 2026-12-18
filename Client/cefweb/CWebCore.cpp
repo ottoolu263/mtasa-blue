@@ -8,6 +8,9 @@
  *
  *****************************************************************************/
 #include "StdInc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 #include "CWebCore.h"
 #include "CWebView.h"
 #include "CWebsiteRequests.h"
@@ -201,9 +204,17 @@ bool CWebCore::Initialise(bool gpuEnabled)
         return false;
     }
 
+#ifdef MTA_DEV_MULTICLIENT
+    if (!MtaDev::ValidId(MtaDev::Id()) || !MtaDev::Root().is_absolute())
+    {
+        AddReportLog(8004, "CEF missing development profile");
+        return false;
+    }
+#else
     // Ensure cache directory can be created
     const SString strCachePath = PathJoin(strMTADir, "CEF", "cache");
     MakeSureDirExists(strCachePath);
+#endif
 
     // Verify locales directory exists
     const SString strLocalesPath = PathJoin(strMTADir, "CEF", "locales");
@@ -266,10 +277,17 @@ bool CWebCore::Initialise(bool gpuEnabled)
     settings.no_sandbox = true;
 #endif
 
-    CefString(&settings.browser_subprocess_path).FromWString(FromUTF8(strLauncherPath));
-    CefString(&settings.cache_path).FromWString(FromUTF8(strCachePath));
     CefString(&settings.locales_dir_path).FromWString(FromUTF8(strLocalesPath));
+#ifdef MTA_DEV_MULTICLIENT
+    // CEF 120+ keys ProcessSingleton on the root. A different child cache alone
+    // would still delegate startup to the first game using the same root.
+    CefString(&settings.root_cache_path).FromWString(MtaDev::CefRoot().wstring());
+    CefString(&settings.cache_path).FromWString(MtaDev::CefRoot().wstring());
+    CefString(&settings.log_file).FromWString((MtaDev::Logs() / L"cefdebug.txt").wstring());
+#else
+    CefString(&settings.cache_path).FromWString(FromUTF8(strCachePath));
     CefString(&settings.log_file).FromWString(FromUTF8(PathJoin(strMTADir, "CEF", "cefdebug.txt")));
+#endif
 #ifdef MTA_DEBUG
     settings.log_severity = cef_log_severity_t::LOGSEVERITY_INFO;
 #else
@@ -283,10 +301,19 @@ bool CWebCore::Initialise(bool gpuEnabled)
     try
     {
         m_bInitialised = CefInitialize(mainArgs, settings, app, sandboxInfo);
+#ifdef MTA_DEV_MULTICLIENT
+        if (m_bInitialised)
+            MtaDev::Log(L"CefInitialize OK");
+        else
+            MtaDev::Log(L"CefInitialize failed exit=" + std::to_wstring(CefGetExitCode()));
+#endif
     }
     catch (...)
     {
         g_pCore->GetConsole()->Printf("CefInitialize threw exception - CEF features will be disabled");
+#ifdef MTA_DEV_MULTICLIENT
+        MtaDev::Log(L"CefInitialize exception");
+#endif
         AddReportLog(8003, "CefInitialize threw exception - CEF features will be disabled");
         m_bInitialised = false;
     }

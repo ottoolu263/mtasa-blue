@@ -16,6 +16,9 @@
 #endif
 
 #include "SharedUtil.File.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 #include "SharedUtil.Defines.h"
 #include "SharedUtil.IntTypes.h"
 #include "SharedUtil.Misc.h"
@@ -650,16 +653,28 @@ SString SharedUtil::GetSystemTempPath()
 
 SString SharedUtil::GetMTADataPath()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    if (MtaDev::Root().is_absolute())
+        return ToUTF8((MtaDev::Root() / L"data").c_str());
+#endif
     return PathJoin(GetSystemCommonAppDataPath(), GetProductCommonDataDir(), GetMajorVersionString());
 }
 
 SString SharedUtil::GetMTADataPathCommon()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    if (MtaDev::Root().is_absolute())
+        return ToUTF8((MtaDev::Root() / L"common").c_str());
+#endif
     return PathJoin(GetSystemCommonAppDataPath(), GetProductCommonDataDir(), "Common");
 }
 
 SString SharedUtil::GetMTATempPath()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    if (MtaDev::Root().is_absolute())
+        return ToUTF8((MtaDev::Root() / L"temp").c_str());
+#endif
     return PathJoin(GetSystemTempPath(), "MTA" + GetMajorVersionString());
 }
 

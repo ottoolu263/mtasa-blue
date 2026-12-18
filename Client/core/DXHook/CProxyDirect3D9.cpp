@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "DevWindow.h"
+#endif
 #include "CProxyComHelpers.h"
 #include "ComPtrValidation.h"
 #include <dwmapi.h>
@@ -324,7 +327,9 @@ HRESULT CProxyDirect3D9::CreateDevice(UINT Adapter, D3DDEVTYPE DeviceType, HWND 
                             pPresentationParameters->PresentationInterval));
 
 // Change the window title to MTA: San Andreas
-#ifdef MTA_DEBUG
+#ifdef MTA_DEV_MULTICLIENT
+    MtaDev::IdentifyWindow(hFocusWindow);
+#elif defined(MTA_DEBUG)
     SetWindowTextW(hFocusWindow, MbUTF8ToUTF16("MTA: San Andreas [DEBUG]").c_str());
 #else
     SetWindowTextW(hFocusWindow, MbUTF8ToUTF16("MTA: San Andreas").c_str());
@@ -347,6 +352,7 @@ HRESULT CProxyDirect3D9::CreateDevice(UINT Adapter, D3DDEVTYPE DeviceType, HWND 
     }
     DwmSetWindowAttribute(hFocusWindow, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkTitleBar, sizeof(darkTitleBar));
 
+#ifndef MTA_DEV_MULTICLIENT
     // Update icon
     if (HICON icon = LoadIcon(g_hModule, MAKEINTRESOURCE(IDI_ICON1)))
     {
@@ -360,6 +366,7 @@ HRESULT CProxyDirect3D9::CreateDevice(UINT Adapter, D3DDEVTYPE DeviceType, HWND 
         DestroyIcon(icon);
     }
 
+#endif
     // Redraw, we avoid possible problems with the fact that it won't replace the icon somewhere
     InvalidateRect(hFocusWindow, nullptr, TRUE);
     UpdateWindow(hFocusWindow);
@@ -1352,7 +1359,9 @@ HRESULT CCore::OnPostCreateDevice(HRESULT hResult, IDirect3D9* pDirect3D, UINT A
         AddCapsReport(Adapter, pDirect3D, *ppReturnedDeviceInterface, true);
 
 // Change the window title to MTA: San Andreas
-#ifdef MTA_DEBUG
+#ifdef MTA_DEV_MULTICLIENT
+    MtaDev::IdentifyWindow(hFocusWindow);
+#elif defined(MTA_DEBUG)
     SetWindowTextW(hFocusWindow, MbUTF8ToUTF16("MTA: San Andreas [DEBUG]").c_str());
 #else
     SetWindowTextW(hFocusWindow, MbUTF8ToUTF16("MTA: San Andreas").c_str());

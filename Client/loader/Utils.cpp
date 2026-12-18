@@ -335,6 +335,9 @@ bool IsGTARunning()
 ///////////////////////////////////////////////////////////////////////////
 void TerminateGTAIfRunning()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    return;  // A process name cannot establish ownership.
+#endif
     std::vector<DWORD> processIdList = GetGTAProcessList();
 
     // Try to stop all GTA process id's
@@ -397,6 +400,9 @@ bool IsOtherMTARunning()
 ///////////////////////////////////////////////////////////////////////////
 void TerminateOtherMTAIfRunning()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    return;
+#endif
     std::vector<DWORD> processIdList = GetOtherMTAProcessList();
 
     if (processIdList.size())
@@ -662,6 +668,12 @@ SString GetInstallPathForLauncher()
 
 void SetMTASAPathSource(bool bReadFromRegistry)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    // Keep the official installation's Last Run Location intact in both views.
+    g_strMTASAPath = GetLaunchPath();
+    SharedUtil::SetMTASABaseDirOverride(g_strMTASAPath);
+    return;
+#endif
     if (bReadFromRegistry)
     {
         g_strMTASAPath = GetMTASABaseDir();
@@ -1538,7 +1550,12 @@ bool TerminateProcess(DWORD dwProcessID, uint uiExitCode)
 ///////////////////////////////////////////////////////////////////////////
 bool CreateSingleInstanceMutex()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    // Do not claim the official installer's machine-wide mutex.
+    HANDLE hMutex = CreateMutexW(nullptr, FALSE, nullptr);
+#else
     HANDLE hMutex = CreateMutex(NULL, FALSE, TEXT(MTA_GUID));
+#endif
 
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {

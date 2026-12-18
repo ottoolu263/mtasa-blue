@@ -224,6 +224,7 @@ MTAEXPORT int DoWinMain(HINSTANCE hLauncherInstance, MAYBE_UNUSED HINSTANCE hPre
     char safeCmdLine[MAX_CMD_LINE_LENGTH] = {0};
     SafeCopyCommandLine(lpCmdLine, safeCmdLine, sizeof(safeCmdLine));
 
+#ifndef MTA_DEV_MULTICLIENT
     // Log the command line we're receiving
     {
         char debugBuf[512];
@@ -233,6 +234,7 @@ MTAEXPORT int DoWinMain(HINSTANCE hLauncherInstance, MAYBE_UNUSED HINSTANCE hPre
         OutputDebugStringA(debugBuf);
     }
 
+#endif
     // RAII guard for UTF8 file hooks
     Utf8FileHooksGuard utf8Guard;
 
@@ -281,7 +283,9 @@ MTAEXPORT int DoWinMain(HINSTANCE hLauncherInstance, MAYBE_UNUSED HINSTANCE hPre
 
     CycleEventLog();
     BsodDetectionPreLaunch();
+#ifndef MTA_DEV_MULTICLIENT
     MaybeShowCopySettingsDialog();
+#endif
 
     // Make sure GTA is not running
     //HandleIfGTAIsAlreadyRunning();
@@ -299,7 +303,9 @@ MTAEXPORT int DoWinMain(HINSTANCE hLauncherInstance, MAYBE_UNUSED HINSTANCE hPre
     // Go for launch
     // Initialize return code with safe default
     int iReturnCode = 0;
+#ifndef MTA_DEV_MULTICLIENT
     WriteDebugEvent(SString("[7207] Loader - About to call LaunchGameSafely, cmdLine='%s'", strCmdLine.c_str()));
+#endif
     iReturnCode = LaunchGameSafely(strCmdLine);
 
     PostRunWatchDogs(iReturnCode);

@@ -71,9 +71,12 @@ workspace "MTASA"
 		defines { "MTA_MAETRO" }
 	end
 
+	-- Keep the build writable while a developer is testing a previous release.
+	-- Redirect only packaged outputs, preserving each project's static library path.
+	local bin = os.target() == "windows" and os.getenv("MTA_DEV_MULTICLIENT") == "1" and "Build/DevBin" or "Bin"
 	-- Helper function for output path
-	buildpath = function(p) return "%{wks.location}/../Bin/"..p.."/" end
-	copy = function(p) return "{COPY} %{cfg.buildtarget.abspath} \"%{wks.location}../Bin/"..p.."/\"" end
+	buildpath = function(p) return "%{wks.location}/../"..bin.."/"..p.."/" end
+	copy = function(p) return "{COPY} %{cfg.buildtarget.abspath} \"%{wks.location}../"..bin.."/"..p.."/\"" end
 
 	if GLIBC_COMPAT then
 		filter { "system:linux", "platforms:x64" }
@@ -172,6 +175,15 @@ workspace "MTASA"
 		include "Client/loader-proxy"
 		include "Client/multiplayer_sa"
 		include "Client/mods/deathmatch"
+
+		-- Only client modules that resolve per-profile paths need the development context.
+		if os.getenv("MTA_DEV_MULTICLIENT") == "1" then
+			for _, name in ipairs({ "Client Launcher", "Loader", "Loader Proxy", "Client Core", "Client Webbrowser", "Client Deathmatch", "GUI" }) do
+				project(name)
+				filter {}
+				defines { "MTA_DEV_MULTICLIENT" }
+			end
+		end
 
 		group "Client/CEGUI"
 		include "vendor/cegui-0.4.0-custom/src/renderers/directx9GUIRenderer"

@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "DevCommandLine.h"
+#endif
 
 // C++ STL
 #include <array>        // std::array for safe command buffer
@@ -327,9 +330,28 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
     auto com_cleanup = make_scope_exit([]() noexcept { CoUninitialize(); });
 
+#ifdef MTA_DEV_MULTICLIENT
+    MtaDev::CDevInstanceManager manager;
+    std::wstring id, name;
+    std::string forwarded;
+    auto error = MtaDev::Parse(lpCmdLine, forwarded, id, name);
+    wchar_t local[MAX_PATH]{};
+    if (error.empty() && FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, local)))
+        error = L"LocalAppData indisponível.";
+    if (error.empty())
+        error = manager.Acquire(MtaDev::Path(local) / L"MTA-Dev/profiles", id, name);
+    if (!error.empty())
+    {
+        MessageBoxW(nullptr, error.c_str(), L"MTA Dev", MB_OK | MB_ICONERROR);
+        return EXIT_FAILURE;
+    }
+    lpCmdLine = forwarded.data();
+    MtaDev::Log(L"launcher AppID hr=" + std::to_wstring(SetCurrentProcessExplicitAppUserModelID(MtaDev::AppId().c_str())));
+#else
     // Set taskbar grouping
     [[maybe_unused]] HRESULT hr = SetCurrentProcessExplicitAppUserModelID(L"Multi Theft Auto " MTA_STR(MTASA_VERSION_MAJOR) L"." MTA_STR(MTASA_VERSION_MINOR));
 
+#endif
     // Path discovery
     SString launch_path = GetLaunchPath();
     auto    mta_path_result = FindMtaPath(launch_path);
@@ -382,5 +404,8 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
     // Execution with concepts
     auto exec_result = ExecuteDoWinMain(module, hInstance, hPrevInstance, lpCmdLine, nCmdShow);
 
+#ifdef MTA_DEV_MULTICLIENT
+    MtaDev::Log(L"exit code=" + std::to_wstring(exec_result.value_or(-1)));
+#endif
     return exec_result.value_or(std::to_underlying(LoadResult::FunctionError));
 }

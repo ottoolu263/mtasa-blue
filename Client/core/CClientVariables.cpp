@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 
 template <>
 CClientVariables* CSingleton<CClientVariables>::m_pSingleton = NULL;
@@ -283,12 +286,23 @@ void CClientVariables::LoadDefaults()
     Set(__x, __y)
 #define _S(__x) std::string(__x)
 
+#ifdef MTA_DEV_MULTICLIENT
+    // Apply an explicit launcher edit once. Subsequent in-game edits remain authoritative.
+    const auto nick = MtaDev::Setting(L"nickname");
+    if (nick.size() >= 3 && nick.size() <= 22 && nick.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::wstring::npos)
+    {
+        Set("nick", std::string(ToUTF8(nick.c_str())));
+        WritePrivateProfileStringW(L"profile", L"nickname", nullptr, (MtaDev::Root() / L"profile.ini").c_str());
+    }
+    DEFAULT("nick", _S("Dev_") + ToUTF8(MtaDev::Id().c_str()));
+#else
     if (!Exists("nick"))
     {
         DEFAULT("nick", _S(CNickGen::GetRandomNickname()));  // nickname
         CCore::GetSingleton().RequestNewNickOnStart();       // Request the user to set a new nickname
     }
 
+#endif
     DEFAULT("host", _S("127.0.0.1"));                          // hostname
     DEFAULT("port", 22003);                                    // port
     DEFAULT("password", _S(""));                               // password

@@ -309,10 +309,14 @@ static bool TerminateFileLockingProcesses(const SString& absolutePath, const SSt
         if (decision != IDCONTINUE)
             return false;
 
+#ifdef MTA_DEV_MULTICLIENT
+        return false;  // Never close other applications to replace a locked file.
+#else
         for (DWORD processId : processIds)
         {
             TerminateProcess(processId, 0);
         }
+#endif
 
         processIds = GetProcessListUsingFile(filePath);
     }

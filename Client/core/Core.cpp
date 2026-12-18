@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 #include <filesystem>
 #define DECLARE_PROFILER_SECTION_Core
 #include "profiler/SharedUtil.Profiler.h"
@@ -90,9 +93,16 @@ CORE_API int InitializeCore()
     if (g_gtaDirectory.empty())
         return 4;
 
+#ifdef MTA_DEV_MULTICLIENT
+    // Keep the inherited lease in GTA only. CEF subprocesses must not pin this profile.
+    if (!MtaDev::ValidId(MtaDev::Id()) || !MtaDev::Root().is_absolute() || !SetHandleInformation(MtaDev::Reservation(), HANDLE_FLAG_INHERIT, 0))
+        return 5;
+    MtaDev::Log(L"game AppID hr=" + std::to_wstring(SetCurrentProcessExplicitAppUserModelID(MtaDev::AppId().c_str())));
+#else
     // Group our processes and windows under a single taskbar button
     SetCurrentProcessExplicitAppUserModelID(L"Multi Theft Auto " MTA_STR(MTASA_VERSION_MAJOR) L"." MTA_STR(MTASA_VERSION_MINOR));
 
+#endif
     WriteDebugEvent(SString("ModuleFileName: %s", *GetLaunchPathFilename()));
 
     SetMemoryAllocationFailureHandler();

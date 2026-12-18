@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "SharedUtil.Misc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 #include "SharedUtil.Time.h"
 #include <cstdint>
 #include <algorithm>
@@ -565,6 +568,26 @@ SString SharedUtil::GetMTASABaseDir()
 //
 SString SharedUtil::CalcMTASAPath(const SString& strPath)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    // Only redirect known writable paths. DLLs, locales and other assets stay in the build.
+    if (MtaDev::Root().is_absolute())
+    {
+        const SString relative = strPath.Replace("\\", "/");
+        const SString key = relative.ToLower();
+        auto under = [&](const SString& folder) { return key == folder || key.BeginsWith(folder + "/"); };
+        const SString root = ToUTF8(MtaDev::Root().c_str());
+        if (under("mta/config") || under("mta/logs"))
+            return PathJoin(root, relative.substr(4));
+        if (under("mta/dumps") || key == "mta/core.log" || key == "mta/core.log.flag" || key == "mta/core.dmp")
+            return PathJoin(root, "logs", relative.substr(4));
+        if (key == "mta/cef/browserdata.xml")
+            return PathJoin(root, "cef", "browserdata.xml");
+        if (key == "timings.log" || key == "mta/writetest.txt")
+            return PathJoin(root, "logs", ExtractFilename(relative));
+        if (under("screenshots"))
+            return PathJoin(root, relative);
+    }
+#endif
     return PathJoin(GetMTASABaseDir(), strPath);
 }
 
@@ -1120,20 +1143,40 @@ static SString MakeVersionRegistryPath(const SString& strVersion, const SString&
 //
 // Registry values
 //
+#ifdef MTA_DEV_MULTICLIENT
+// Keep watchdog state, launch commands and window settings local. The network
+// module still receives the original product identity and common registry path.
+static SString DevRegistryPath(const SString& path)
+{
+    return SharedUtil::PathJoin("Software\\MTA-Dev\\profiles", SharedUtil::ToUTF8(MtaDev::Id().c_str()), path);
+}
+#endif
 // Get/set registry values for the current version
 void SharedUtil::SetRegistryValue(const SString& strPath, const SString& strName, const SString& strValue, bool bFlush)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    WriteRegistryStringValue(HKEY_CURRENT_USER, DevRegistryPath(strPath), strName, strValue, bFlush);
+#else
     WriteRegistryStringValue(HKEY_LOCAL_MACHINE, MakeVersionRegistryPath(GetMajorVersionString(), strPath), strName, strValue, bFlush);
+#endif
 }
 
 SString SharedUtil::GetRegistryValue(const SString& strPath, const SString& strName, int* iResult /*= nullptr*/)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    return ReadRegistryStringValue(HKEY_CURRENT_USER, DevRegistryPath(strPath), strName, iResult);
+#else
     return ReadRegistryStringValue(HKEY_LOCAL_MACHINE, MakeVersionRegistryPath(GetMajorVersionString(), strPath), strName, iResult);
+#endif
 }
 
 bool SharedUtil::RemoveRegistryKey(const SString& strPath)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    return DeleteRegistryKey(HKEY_CURRENT_USER, DevRegistryPath(strPath));
+#else
     return DeleteRegistryKey(HKEY_LOCAL_MACHINE, MakeVersionRegistryPath(GetMajorVersionString(), strPath));
+#endif
 }
 
 // Get/set registry values for a version
@@ -1150,11 +1193,26 @@ SString SharedUtil::GetVersionRegistryValue(const SString& strVersion, const SSt
 // Get/set registry values for all versions (common)
 void SharedUtil::SetCommonRegistryValue(const SString& strPath, const SString& strName, const SString& strValue)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    if (strName == "GTA:SA Path")
+    {
+        WriteRegistryStringValue(HKEY_CURRENT_USER, DevRegistryPath("Common"), strName, strValue);
+        return;
+    }
+#endif
     WriteRegistryStringValue(HKEY_LOCAL_MACHINE, MakeVersionRegistryPath("Common", strPath), strName, strValue);
 }
 
 SString SharedUtil::GetCommonRegistryValue(const SString& strPath, const SString& strName, int* iResult /*= nullptr*/)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    if (strName == "GTA:SA Path")
+    {
+        SString gta = ReadRegistryStringValue(HKEY_CURRENT_USER, DevRegistryPath("Common"), strName, iResult);
+        if (!gta.empty())
+            return gta;
+    }
+#endif
     return ReadRegistryStringValue(HKEY_LOCAL_MACHINE, MakeVersionRegistryPath("Common", strPath), strName, iResult);
 }
 

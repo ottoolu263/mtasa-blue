@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 #include <net/SyncStructures.h>
 #include <game/C3DMarkers.h>
 #include <game/CAnimBlendAssocGroup.h>
@@ -6843,6 +6846,11 @@ AnimationId CClientGame::DrivebyAnimationHandler(AnimationId animId, AssocGroupI
 //////////////////////////////////////////////////////////////////
 void CClientGame::SetFileCacheRoot()
 {
+#ifdef MTA_DEV_MULTICLIENT
+    // Use the normal resource and priv trees, without publishing a shared cache.
+    m_strFileCacheRoot = ToUTF8((MtaDev::Root() / L"downloads").c_str());
+    return;
+#endif
     if (g_pCore->GetCVars()->GetValue<bool>("share_file_cache") == false)
     {
         // Not sharing, so use current mod directory

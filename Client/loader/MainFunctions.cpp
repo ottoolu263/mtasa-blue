@@ -9,6 +9,9 @@
  *****************************************************************************/
 
 #include "Wine.h"
+#ifdef MTA_DEV_MULTICLIENT
+    #include "CDevInstanceManager.h"
+#endif
 #include "MainFunctions.h"
 #include "Main.h"
 #include "Utils.h"
@@ -627,6 +630,10 @@ void HandleResetSettings()
 
     CheckAndShowMissingFileMessage();
 
+#ifdef MTA_DEV_MULTICLIENT
+    // Never reset shared GTA settings when recovering a dev profile.
+    return;
+#endif
     SString strSaveFilePath = PathJoin(GetSystemPersonalPath(), "GTA San Andreas User Files");
     SString strSettingsFilename = PathJoin(strSaveFilePath, "gta_sa.set");
     SString strSettingsFilenameBak = PathJoin(strSaveFilePath, "gta_sa_old.set");
@@ -834,7 +841,11 @@ void ConfigureWerDumpPath()
         return;
 
     // Build dump path: <install root>\MTA\dumps\private
+#ifdef MTA_DEV_MULTICLIENT
+    std::wstring dumpPathW = (MtaDev::Logs() / L"dumps/private").wstring();
+#else
     std::wstring dumpPathW = FromUTF8(PathJoin(strInstallPath, "MTA", "dumps", "private"));
+#endif
 
     SString mtaDumpPath = UTF16ToMbUTF8(dumpPathW);
     if (mtaDumpPath.empty())
@@ -860,6 +871,10 @@ void ConfigureWerDumpPath()
         FreeLibrary(hWer);
     }
 
+#ifdef MTA_DEV_MULTICLIENT
+    // HKLM LocalDumps would redirect every installation on the computer.
+    return;
+#endif
     // WerRegisterAppLocalDump only affects current process and doesn't work for desktop apps anyway.
     // Always use registry fallback for gta_sa.exe (child process), and for Multi Theft Auto.exe
     // if WerRegisterAppLocalDump failed.
@@ -1487,7 +1502,9 @@ void CheckDataFiles()
             // Check all 3 game roots
             const std::vector<SString> directoriesToCheck = {
                 GetInstallPathForLauncher(),                    // MTA installation folder root
+#ifndef MTA_DEV_MULTICLIENT
                 strGTAPath,                                     // Real GTA:SA installation folder root. As chosen by DiscoverGTAPath()
+#endif
                 PathJoin(GetMTADataPath(), "GTA San Andreas"),  // Proxy-mirror that MTA uses for core GTA data files (C:\ProgramData\MTA San Andreas All\<MTA
                                                                 // major version>\GTA San Andreas)
             };
@@ -1775,6 +1792,15 @@ void CheckDataFiles()
 BOOL StartGtaProcess(const SString& lpApplicationName, const SString& lpCommandLine, const SString& lpCurrentDirectory,
                      LPPROCESS_INFORMATION lpProcessInformation, DWORD& dwOutError, SString& strOutErrorContext, bool bAsDebugger = false)
 {
+#ifdef MTA_DEV_MULTICLIENT
+    // ShellExecute plus process-list subtraction can select another player's GTA.
+    if (MtaDev::StartGame(*FromUTF8(lpApplicationName), FromUTF8(lpCommandLine).data(), *FromUTF8(lpCurrentDirectory),
+                          bAsDebugger ? DEBUG_ONLY_THIS_PROCESS : 0, lpProcessInformation))
+        return TRUE;
+    dwOutError = GetLastError();
+    strOutErrorContext = "CreateProcess";
+    return FALSE;
+#else
     STARTUPINFOW startupInfo{};
     startupInfo.cb = sizeof(startupInfo);
 
@@ -1838,6 +1864,7 @@ BOOL StartGtaProcess(const SString& lpApplicationName, const SString& lpCommandL
     }
 
     return wasProcessCreated;
+#endif
 }
 
 //////////////////////////////////////////////////////////
@@ -1849,7 +1876,9 @@ BOOL StartGtaProcess(const SString& lpApplicationName, const SString& lpCommandL
 //////////////////////////////////////////////////////////
 int LaunchGame(SString strCmdLine)
 {
+#ifndef MTA_DEV_MULTICLIENT
     WriteDebugEvent(SString("[7206] Loader - LaunchGame entry, cmdLine='%s'", strCmdLine.c_str()));
+#endif
 
     CheckAndShowModelProblems();
     CheckAndShowUpgradeProblems();

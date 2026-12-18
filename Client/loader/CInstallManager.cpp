@@ -367,7 +367,9 @@ SString CInstallManager::Continue()
     for (int i = 0; i < m_pSequencer->GetVariableInt("_argc"); i++)
         strCommandLineOut += m_pSequencer->GetVariable(SString("_arg_%d", i)) + " ";
 
+#ifndef MTA_DEV_MULTICLIENT
     AddReportLog(1060, SString("CInstallManager::Continue - return %s", *strCommandLineOut));
+#endif
     return *strCommandLineOut.TrimEnd(" ");
 }
 
@@ -1584,6 +1586,7 @@ SString CInstallManager::_ProcessLayoutChecks()
     // Migration
     //
 
+#ifndef MTA_DEV_MULTICLIENT
     // If news/temp/upcache folder doesn't exist in new, but does in old place, move it
     {
         const char* folders[] = {"news", "temp", "upcache"};
@@ -1660,6 +1663,7 @@ SString CInstallManager::_ProcessLayoutChecks()
 
     //
     // Disk space check
+#endif
     //
     SString strDriveWithNoSpace = GetDriveNameWithNotEnoughSpace();
     if (!strDriveWithNoSpace.empty())

@@ -136,7 +136,11 @@ void CScreenShot::InitiateScreenShot(bool bIsCameraShot)
         if (savePhotoInDocuments)
         {
             // Set the screenshot path to camera gallery path
+#ifdef MTA_DEV_MULTICLIENT
+            ms_strScreenDirectoryPath = CalcMTASAPath("screenshots");
+#else
             ms_strScreenDirectoryPath = PathJoin(GetSystemPersonalPath(), "GTA San Andreas User Files", "Gallery");
+#endif
         }
     }
     else

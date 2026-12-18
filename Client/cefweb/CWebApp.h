@@ -22,6 +22,11 @@ public:
 
     virtual CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override;
 
+#ifdef MTA_DEV_MULTICLIENT
+    // A relaunch must never open a standalone Chrome window in a running game.
+    bool OnAlreadyRunningAppRelaunch(CefRefPtr<CefCommandLine>, const CefString&) override { return true; }
+#endif
+
     // CefSchemeHandlerFactory methods
     virtual CefRefPtr<CefResourceHandler> Create(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, const CefString& scheme_name,
                                                  CefRefPtr<CefRequest> request) override;
